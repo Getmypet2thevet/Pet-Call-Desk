@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Get My Pet 2 The Vet — Call Desk</title>
+  <style>
+    :root {
+      --bg: #0b132b;
+      --panel: #14213d;
+      --accent: #fca311;
+      --text: #f8f9fa;
+      --muted: #adb5bd;
+      --border: rgba(255, 255, 255, 0.14);
+    }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 14px 20px;
+      background: #003566;
+      border-bottom: 2px solid var(--accent);
+    }
+    .btn {
+      border: 0;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-primary { background: var(--accent); color: #0b132b; }
+    .btn-secondary { background: #274060; color: var(--text); }
+    .layout {
+      display: grid;
+      grid-template-columns: 1fr 320px;
+      gap: 16px;
+      max-width: 1100px;
+      margin: 20px auto;
+      padding: 0 16px;
+    }
+    @media (max-width: 768px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    label { display: block; font-size: 0.85rem; color: var(--muted); margin-top: 8px; }
+    input, select, textarea {
+      width: 100%;
+      box-sizing: border-box;
+      margin-top: 4px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+    }
+    .total { font-size: 1.8rem; font-weight: 700; color: var(--accent); }
+    .driver-only { display: none; }
+    @media print {
+      header, .no-print { display: none !important; }
+      body { background: #fff; color: #000; }
+      .card { background: #fff; border-color: #ccc; }
+      .driver-only { display: block; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <strong>Get My Pet 2 The Vet — Call Desk</strong>
+    <button class="btn btn-primary" id="newCallBtn" type="button">New call</button>
+  </header>
+
+  <main class="layout">
+    <form id="callForm">
+      <section class="card">
+        <h3>Client</h3>
+        <div class="grid-2">
+          <label>First name <input name="firstName" /></label>
+          <label>Last name <input name="lastName" /></label>
+        </div>
+        <label>Reason for call <input name="reason" /></label>
+      </section>
+
+      <section class="card">
+        <h3>The trip</h3>
+        <label>Drop-off location <input id="dropoffLocation" name="dropoffLocation" placeholder="Vet clinic name or street address" /></label>
+        <div class="grid-2">
+          <label>Pricing
+            <select id="pricing" name="pricing">
+              <option value="flat">Flat ride price</option>
+              <option value="hourly">Hourly (price list)</option>
+            </select>
+          </label>
+          <label>Ride
+            <select id="ride" name="ride">
+              <option value="one_way">One way ($60)</option>
+              <option value="round_trip">To and from ($120 + wait)</option>
+            </select>
+          </label>
+        </div>
+        <div class="grid-2">
+          <label>Wait cost ($) <input id="waitCost" type="number" min="0" max="100" step="1" value="0" /></label>
+          <label>Aggressive animal ($) <input id="aggressiveCost" type="number" min="0" max="100" step="1" value="0" /></label>
+          <label>Cleaning ($) <input id="cleaningCost" type="number" min="0" max="100" step="1" value="0" /></label>
+          <label>Medication / special ($) <input id="medCost" type="number" min="0" max="100" step="1" value="0" /></label>
+        </div>
+        <label>Other charge or discount (−) ($) <input id="otherCost" type="number" step="1" value="0" /></label>
+        <label><input id="afterHours" type="checkbox" checked style="width:auto" /> Pickup is between 10pm and 7am</label>
+        <label>Notes <textarea id="notes" rows="2"></textarea></label>
+      </section>
+    </form>
+
+    <aside class="card">
+      <h3>Quote</h3>
+      <div id="breakdown">One-way ride: $60.00</div>
+      <div class="total" id="total">$60.00</div>
+      <p style="font-size:0.85rem;color:var(--muted)">
+        After hours: the price list shows $75/hr. Choose Hourly if that applies.
+      </p>
+      <div class="driver-only">
+        <hr />
+        <strong>Driver copy only</strong>
+        <p id="printDropoff"></p>
+        <p id="printReason"></p>
+        <p id="printNotes"></p>
+      </div>
+      <div class="no-print" style="display:flex;flex-direction:column;gap:8px;margin-top:12px;">
+        <button class="btn btn-primary" type="button" id="smsBtn">Copy SMS Summary</button>
+        <button class="btn btn-secondary" type="button" id="shareBtn">Copy Quote Link</button>
+        <div style="display:flex;gap:8px;">
+          <button class="btn btn-secondary" style="flex:1" type="button" onclick="window.print()">Print copies</button>
+          <button class="btn btn-secondary" style="flex:1" type="button" id="resetBtn">Clear</button>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    const form = document.getElementById("callForm");
+    const num = (id) => Number(document.getElementById(id).value) || 0;
+    const fields = ["firstName", "lastName", "reason", "dropoffLocation", "pricing", "ride", "waitCost", "aggressiveCost", "cleaningCost", "medCost", "otherCost", "notes"];
+
+    function loadFromURL() {
+      const params = new URLSearchParams(window.location.search);
+      fields.forEach(key => {
+        if (params.has(key)) {
+          const el = form.elements[key] || document.getElementById(key);
+          if (el) el.value = params.get(key);
+        }
+      });
+      if (params.has("afterHours")) {
+        document.getElementById("afterHours").checked = params.get("afterHours") === "true";
+      }
+    }
+
+    function getQuoteDetails() {
+      const pricing = document.getElementById("pricing").value;
+      const ride = document.getElementById("ride").value;
+      const wait = ride === "round_trip" ? num("waitCost") : 0;
+      const aggressive = num("aggressiveCost");
+      const cleaning = num("cleaningCost");
+      const med = num("medCost");
+      const other = num("otherCost");
+      const base = pricing === "hourly" ? 75 : (ride === "round_trip" ? 120 : 60);
+      const extras = wait + aggressive + cleaning + med + other;
+      const total = Math.max(0, base + extras);
+
+      return { pricing, ride, wait, aggressive, cleaning, med, other, base, extras, total };
+    }
+
+    function calculateQuote() {
+      const q = getQuoteDetails();
+
+      document.getElementById("breakdown").textContent =
+        q.pricing === "hourly"
+          ? `Hourly base: $75.00 + extras: $${q.extras.toFixed(2)}`
+          : `${q.ride === "round_trip" ? "Round-trip" : "One-way"} base: $${q.base.toFixed(2)} + extras: $${q.extras.toFixed(2)}`;
+      document.getElementById("total").textContent = `$${q.total.toFixed(2)}`;
+
+      document.getElementById("printDropoff").textContent = `Drop-off: ${document.getElementById("dropoffLocation").value || "—"}`;
+      document.getElementById("printReason").textContent = `Reason: ${form.reason.value || "—"}`;
+      document.getElementById("printNotes").textContent = `Notes: ${document.getElementById("notes").value || "—"}`;
+    }
+
+    // Copy SMS Summary to clipboard
+    document.getElementById("smsBtn").addEventListener("click", () => {
+      const q = getQuoteDetails();
+      const firstName = form.firstName.value.trim();
+      const lastName = form.lastName.value.trim();
+      const fullName = [firstName, lastName].filter(Boolean).join(" ");
+      const reason = form.reason.value.trim();
+      const dropoff = document.getElementById("dropoffLocation").value.trim();
+      const notes = document.getElementById("notes").value.trim();
+      const afterHours = document.getElementById("afterHours").checked;
+
+      const tripLabel = q.pricing === "hourly"
+        ? "Hourly Rate ($75/hr base)"
+        : (q.ride === "round_trip" ? "Round-Trip ($120)" : "One-Way ($60)");
+
+      const lines = [
+        "🐾 Get My Pet 2 The Vet — Quote",
+        fullName ? `Client: ${fullName}` : null,
+        reason ? `Reason: ${reason}` : null,
+        dropoff ? `Drop-off: ${dropoff}` : null,
+        `Trip: ${tripLabel}`,
+        afterHours ? "Time: After-hours (10pm–7am)" : null,
+        q.wait > 0 ? `Wait time: $${q.wait.toFixed(2)}` : null,
+        q.aggressive > 0 ? `Aggressive handling: $${q.aggressive.toFixed(2)}` : null,
+        q.cleaning > 0 ? `Cleaning fee: $${q.cleaning.toFixed(2)}` : null,
+        q.med > 0 ? `Medication/Special: $${q.med.toFixed(2)}` : null,
+        q.other !== 0 ? `Other/Discount: ${q.other < 0 ? "-" : ""}$${Math.abs(q.other).toFixed(2)}` : null,
+        `Estimated Total: $${q.total.toFixed(2)}`,
+        notes ? `Notes: ${notes}` : null
+      ].filter(Boolean);
+
+      navigator.clipboard.writeText(lines.join("\n")).then(() => {
+        const btn = document.getElementById("smsBtn");
+        btn.textContent = "Copied SMS!";
+        setTimeout(() => btn.textContent = "Copy SMS Summary", 2000);
+      });
+    });
+
+    // Copy Shareable Quote Link to clipboard
+    document.getElementById("shareBtn").addEventListener("click", () => {
+      const params = new URLSearchParams();
+      fields.forEach(key => {
+        const el = form.elements[key] || document.getElementById(key);
+        if (el && el.value) params.set(key, el.value);
+      });
+      params.set("afterHours", document.getElementById("afterHours").checked);
+      
+      const shareUrl = `${window.location.origin}${window.location.pathname}?${params.toString()}`;
